@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>curl-uploader｜ファイルの一時共有</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">本文へ移動</a>
+  <header class="masthead">
+    <div class="wrap header-inner">
+      <a class="brand" href="/"><span aria-hidden="true">&gt;_</span> curl-uploader</a>
+      <button id="admin-open" type="button">管理設定</button>
+    </div>
+  </header>
+  <main id="main" class="wrap" tabindex="-1">
+    <p class="eyebrow">LAN / 一時共有</p>
+    <h1>ファイルの一時共有</h1>
+    <p class="intro">このLANに接続できる人は、共有したファイルをダウンロードできます。</p>
+    <div class="workspace">
+      <section class="upload-panel" aria-labelledby="upload-heading">
+        <div id="drop-zone" class="drop-zone">
+          <div class="transfer-icon" aria-hidden="true">↑</div>
+          <h2 id="upload-heading">ファイルをアップロード</h2>
+          <p>ここにドラッグ＆ドロップ、またはファイルを選択</p>
+          <button id="choose-files" class="primary" type="button">ファイルを選択</button>
+          <input id="file-picker" type="file" multiple hidden>
+        </div>
+        <div class="command"><code id="curl-example">curl -T file.bin http://localhost:8080</code></div>
+      </section>
+      <section class="storage-panel" aria-labelledby="storage-heading">
+        <h2 id="storage-heading">ストレージ</h2>
+        <p id="storage-usage" class="usage" role="status">読み込み中…</p>
+        <meter id="storage-meter" aria-label="ストレージの使用率" min="0" max="1" value="0" hidden></meter>
+        <dl>
+          <div><dt>保存期間</dt><dd id="retention">—</dd></div>
+          <div><dt>1ファイルの上限</dt><dd id="file-limit">—</dd></div>
+        </dl>
+      </section>
+    </div>
+    <section id="upload-results" class="upload-results" aria-labelledby="results-heading" hidden>
+      <h2 id="results-heading">アップロード結果</h2>
+      <p id="upload-summary" role="status"></p>
+      <ul id="transfer-items"></ul>
+    </section>
+    <section class="files" aria-labelledby="files-heading">
+      <h2 id="files-heading" tabindex="-1">ファイル一覧</h2>
+      <form id="file-search" class="filters">
+        <div class="field">
+          <label for="file-query">ファイル名</label>
+          <input id="file-query" type="search" placeholder="名前の一部を入力" maxlength="255">
+        </div>
+        <button type="submit">検索</button>
+        <div class="field sort-field">
+          <label for="file-sort">並び順</label>
+          <select id="file-sort">
+            <option value="uploaded_at:desc">アップロード日時が新しい順</option>
+            <option value="uploaded_at:asc">アップロード日時が古い順</option>
+            <option value="filename:asc">ファイル名の昇順</option>
+            <option value="filename:desc">ファイル名の降順</option>
+            <option value="size:desc">サイズが大きい順</option>
+            <option value="size:asc">サイズが小さい順</option>
+          </select>
+        </div>
+        <button id="refresh" type="button">一覧を更新</button>
+      </form>
+      <p id="file-status" role="status">ファイル一覧を読み込み中…</p>
+      <div id="file-headings" class="file-grid file-headings" aria-hidden="true" hidden>
+        <span>ファイル名</span><span>サイズ</span><span>アップロード日時</span><span>残り保存時間</span><span>操作</span>
+      </div>
+      <ul id="file-items" aria-label="共有ファイル"></ul>
+      <nav id="pages" aria-label="ファイル一覧のページ" hidden>
+        <button id="previous" type="button">前のページ</button>
+        <button id="next" type="button">次のページ</button>
+      </nav>
+    </section>
+  </main>
+  <dialog id="admin-dialog" aria-labelledby="admin-heading">
+    <header>
+      <h2 id="admin-heading">管理設定</h2>
+      <form method="dialog"><button id="admin-close" type="submit">閉じる</button></form>
+    </header>
+    <p id="admin-status" role="status"></p>
+    <form id="admin-login" autocomplete="off">
+      <div class="field">
+        <label for="admin-token">管理者トークン</label>
+        <input id="admin-token" type="password" required autocomplete="off">
+      </div>
+      <p>トークンはこのページを開いている間だけ使います。</p>
+      <button class="primary" type="submit">認証する</button>
+    </form>
+    <form id="settings" hidden>
+      <p id="settings-warning" class="notice">保存期間を短くすると、既存ファイルにも適用されます。新しい期限を過ぎたファイルは自動で削除されます。</p>
+      <div class="settings-grid">
+        <div class="field">
+          <label for="retention_hours">保存期間（時間）</label>
+          <input id="retention_hours" type="number" min="1" max="720" required aria-describedby="settings-warning">
+        </div>
+        <div class="field">
+          <label for="cleanup_interval_minutes">自動削除の間隔（分）</label>
+          <input id="cleanup_interval_minutes" type="number" min="1" max="60" required>
+        </div>
+        <div class="field">
+          <label for="max_file_size_mb">1ファイルの上限（MiB）</label>
+          <input id="max_file_size_mb" type="number" min="1" max="1048576" required>
+        </div>
+        <div class="field">
+          <label for="max_storage_gb">合計容量の上限（GiB）</label>
+          <input id="max_storage_gb" type="number" min="1" max="1024" required>
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button class="primary" type="submit">変更を保存</button>
+        <button id="admin-logout" type="button">管理者認証を解除</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>
